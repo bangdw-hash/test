@@ -1,0 +1,1051 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>전투기를 낚아라</title>
+<meta name="claude:search" content="강가에서 낚시를 해 KAI의 전투기와 헬기 부품을 낚아 올려 항공기를 복구하는 픽셀아트 웹 게임. 던지기, 입질, 초록 바 미니게임으로 KF-21 보라매, FA-50, KT-1, 수리온, 소형무장헬기를 조립한다. 낮, 노을, 별밤, 설경, 가을 다섯 가지 낚시터 배경을 골라 분위기를 바꿀 수 있다. 부품을 다섯 개 낚을 때마다 낚싯대가 브론즈에서 네더라이트까지 강화되어 부품이 더 잘 낚인다.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="theme-color" content="#0e1822">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="전투기를 낚아라">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Press+Start+2P&display=swap">
+<style>
+/* Layout: HUD strip on top, game screen + hold pad on the left, tabbed side panel (도감 / 격납고 / 스테이지) on the right. Single dark pixel look. */
+:root{
+  --bg:#0e1822;
+  --panel:#152638;
+  --panel2:#1d3550;
+  --line:#2f5278;
+  --ink:#e9f2f8;
+  --muted:#93afc6;
+  --accent:#f2b84b;
+  --accent-ink:#2a1d05;
+  --good:#74d68f;
+  --bad:#ea6a52;
+  --sky:#4fb3e8;
+  --shadow:#07101a;
+  --font-ui:"Do Hyeon","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --font-px:"Press Start 2P","Do Hyeon",monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{
+  margin:0;background:var(--bg);color:var(--ink);
+  background-image:radial-gradient(rgba(143,189,224,.08) 1px,transparent 1px);
+  background-size:8px 8px;
+  font:16px/1.5 var(--font-ui);
+  padding-block:20px 48px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+}
+h1,h2,h3,p{margin:0;font-weight:400}
+.wrap{max-width:1360px;margin:0 auto;display:grid;gap:16px}
+.box{background:var(--panel);border:3px solid var(--line);box-shadow:4px 4px 0 var(--shadow)}
+
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.eyebrow{font:10px/1.5 var(--font-px);color:var(--sky);letter-spacing:.08em;margin-bottom:8px}
+h1{font-size:clamp(28px,5vw,40px);line-height:1.1;text-wrap:balance}
+.mute{font:inherit;font-size:15px;color:var(--ink);background:var(--panel);border:3px solid var(--line);padding:4px 12px;cursor:pointer;box-shadow:3px 3px 0 var(--shadow)}
+.mute:hover{background:var(--panel2)}
+.mute[aria-pressed="true"]{color:var(--muted)}
+
+.hud{padding:14px 16px;display:grid;gap:10px}
+.hud-row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.hud h2{font-size:20px}
+.hud-num{font:12px/1.4 var(--font-px);color:var(--accent)}
+.meter{position:relative;height:22px;background:#0a1620;border:3px solid #06101a}
+.meter .fill{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--sky);transition:width .5s steps(8),background-color .3s}
+.meter::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),#0a1620 calc(10% - 2px) 10%);pointer-events:none}
+.meter .tick{position:absolute;top:-6px;bottom:-6px;width:3px;margin-left:-1px;background:var(--ink);z-index:2}
+.miles{display:flex;gap:8px 20px;flex-wrap:wrap;list-style:none;margin:0;padding:0;font-size:15px;color:var(--muted)}
+.miles li::before{content:"□ ";font-family:var(--font-px);font-size:10px}
+.miles li.ok{color:var(--good)}
+.miles li.ok::before{content:"■ "}
+
+.layout{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:960px){.layout{grid-template-columns:minmax(0,1.55fr) minmax(340px,1fr);align-items:start}}
+.left{min-width:0}
+.screen{position:relative;border:3px solid var(--line);box-shadow:4px 4px 0 var(--shadow);background:#000;line-height:0}
+#game{display:block;width:100%;height:auto;aspect-ratio:400/200;image-rendering:pixelated;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
+.pad{
+  display:grid;gap:2px;width:100%;margin-top:14px;padding:12px 16px 10px;
+  font:inherit;text-align:center;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;
+  background:var(--accent);color:var(--accent-ink);border:3px solid #7a5513;box-shadow:0 5px 0 #7a5513;
+}
+.pad:active{transform:translateY(3px);box-shadow:0 2px 0 #7a5513}
+#padMain{font-size:22px;line-height:1.2}
+#padSub{font-size:14px;opacity:.75}
+.pad[data-state="bite"]{background:var(--bad);border-color:#8c2f1f;box-shadow:0 5px 0 #8c2f1f;color:#fff;animation:blink .3s steps(2) infinite}
+.pad[data-state="minigame"]{background:var(--sky);border-color:#1f6a93;box-shadow:0 5px 0 #1f6a93;color:#07202f}
+.pad[data-state="fail"]{background:#6a7f93;border-color:#3d4f60;box-shadow:0 5px 0 #3d4f60;color:#fff}
+@keyframes blink{50%{filter:brightness(1.25)}}
+@media (prefers-reduced-motion:reduce){.pad[data-state="bite"]{animation:none}}
+.pad:focus-visible,.tab:focus-visible,.mute:focus-visible,.dev button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+
+.popup{position:absolute;inset:0;display:grid;place-items:center;background:rgba(5,12,20,.72);line-height:1.4;padding:12px;cursor:pointer}
+.dlg{width:min(86%,340px);display:grid;gap:8px;justify-items:center;text-align:center;padding:16px 14px;background:var(--panel);border:3px solid var(--ink);box-shadow:5px 5px 0 #000}
+.dlg .tag{font:10px/1.4 var(--font-px);background:var(--accent);color:var(--accent-ink);padding:4px 8px}
+.dlg .spr{min-height:64px;display:grid;place-items:center;width:100%;background:#1d5a85;border:3px solid #0b2a42}
+.dlg h2{font-size:26px}
+.dlg .meta{color:var(--muted);font-size:15px}
+.dlg .note{color:var(--accent);font-size:15px}
+.dlg .go{font-size:13px;color:var(--muted)}
+
+.side{min-width:0}
+.tabs{display:flex;border-bottom:3px solid var(--line)}
+.tab{flex:1;font:inherit;font-size:17px;color:var(--muted);background:transparent;border:0;border-right:3px solid var(--line);padding:10px 6px;cursor:pointer;position:relative}
+.tab:last-child{border-right:0}
+.tab[aria-selected="true"]{background:var(--panel2);color:var(--ink)}
+.tab.ping::after{content:"NEW";position:absolute;top:2px;right:4px;font:8px/1 var(--font-px);background:var(--bad);color:#fff;padding:3px}
+.panel{padding:12px}
+.dex{list-style:none;margin:0;padding:0;display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.card{background:var(--panel2);border:2px solid var(--line);padding:8px;display:grid;gap:4px;align-content:start;min-width:0}
+.card .win{height:58px;display:grid;place-items:center;background:#1d5a85;border:2px solid #0b2a42}
+.card h3{font-size:18px;display:flex;justify-content:space-between;gap:6px;align-items:baseline}
+.badge{font:8px/1 var(--font-px);padding:3px 4px;background:#33465a;color:var(--ink);white-space:nowrap}
+.badge.r1{background:#2e6a42}.badge.r2{background:#255f8f}.badge.r3{background:#8a6416}
+.card .meta{font-size:13px;color:var(--muted)}
+.card .desc{font-size:13px;line-height:1.45;color:#c4d6e4}
+.card.unknown h3,.card.unknown .desc{color:var(--muted)}
+.hangar-wrap{border:3px solid #06101a;line-height:0}
+#hangar{display:block;width:100%;height:auto;aspect-ratio:128/60;image-rendering:pixelated}
+.parts{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+.part{display:flex;gap:12px;align-items:center;background:var(--panel2);border:2px solid var(--line);padding:8px 10px}
+.part .ico{width:44px;height:44px;display:grid;place-items:center;background:#0f2438;flex:none}
+.part h3{font-size:18px}
+.part p{font-size:14px;color:var(--muted)}
+.part.got p{color:var(--good)}
+.note-line{margin-top:10px;font-size:14px;color:var(--muted)}
+.stages{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.stage{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;align-items:center;background:var(--panel2);border:2px solid var(--line);padding:10px 12px}
+.stage .n{grid-row:span 2;font:14px/1 var(--font-px);color:var(--sky)}
+.stage h3{font-size:18px}
+.stage p{font-size:14px;color:var(--muted)}
+.stage.on{border-color:var(--accent)}
+.stage.on .n{color:var(--accent)}
+.stage.open p{color:var(--good)}
+.stage.lock{opacity:.7}
+
+.dev{font-size:14px;color:var(--muted)}
+.dev summary{cursor:pointer;width:max-content}
+.dev div{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.dev button{font:inherit;font-size:14px;color:var(--ink);background:var(--panel);border:2px solid var(--line);padding:4px 10px;cursor:pointer}
+.dev button:hover{background:var(--panel2)}
+.hh{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.hh h2{font-size:22px}.hh p{font:12px/1.4 var(--font-px);color:var(--accent)}
+.fleetbox{padding:14px 16px}
+.fleet{list-style:none;margin:0;padding:0;display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.ac{background:var(--panel2);border:3px solid var(--line);padding:8px;display:grid;gap:4px;cursor:pointer;align-content:start}
+.ac:hover{border-color:var(--sky)}.ac.focus{border-color:var(--accent);box-shadow:3px 3px 0 var(--accent)}.ac.done{border-color:var(--good)}
+.ac canvas{display:block;width:100%;height:auto;aspect-ratio:120/56;image-rendering:pixelated;border:2px solid #06101a}
+.ac h3{font-size:20px}.ac .kind{font-size:14px;color:var(--muted)}.ac.done .kind{color:var(--good)}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin:0}
+.chips span{font-size:12px;padding:1px 6px;background:#0f2438;color:#56708a;border:1px solid #1d3550}
+.chips span.on{background:#2e6a42;color:#fff;border-color:#74d68f}
+.cols{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.mainc{display:grid;gap:16px;min-width:0;align-content:start}
+@media (min-width:1100px){.cols{grid-template-columns:minmax(0,1fr) 300px;align-items:start}.odds{position:sticky;top:12px}}
+.odds{padding:12px}
+.oddsscroll{max-height:640px;overflow:auto;margin-top:8px}
+.oddst{width:100%;border-collapse:collapse;font-size:14px}
+.oddst td{padding:3px 6px;border-bottom:1px solid #1d3550}
+.oddst td:last-child{text-align:right;font:11px/1.6 var(--font-px);color:var(--accent);white-space:nowrap}
+.oddst tr.grp td{background:#0f2438;color:var(--sky);font-size:13px;border-bottom:0}
+.oddst tr.got td{color:var(--good)}.oddst tr.off td{color:#56708a}
+.rod{display:flex;align-items:center;gap:10px;padding:4px 12px;font-size:15px}
+.rodi{width:34px;height:6px;flex:none;box-shadow:0 0 0 2px #06101a}
+.bgbox{padding:10px}
+.bgbox h2{font-size:18px;margin-bottom:8px}
+.bgs{list-style:none;margin:0;padding:0 0 4px;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(104px,1fr);gap:8px;overflow-x:auto}
+.bg{position:relative;display:block;width:100%;font:inherit;padding:4px;background:var(--panel2);border:3px solid var(--line);cursor:pointer;line-height:0}
+.bg canvas{display:block;width:100%;height:auto;aspect-ratio:2/1;border:2px solid #06101a}
+.bg span{position:absolute;left:9px;right:9px;bottom:9px;padding:1px 0;font-size:14px;line-height:1.3;background:rgba(6,16,26,.8);color:var(--ink)}
+.bg:hover{border-color:var(--sky)}
+.bg[aria-pressed="true"]{border-color:var(--accent);box-shadow:3px 3px 0 var(--accent)}
+.bg[aria-pressed="true"] span{color:var(--accent)}
+.bg:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@media (min-width:1280px){
+  .wrap{max-width:1524px}
+  .mainc{grid-template-columns:148px minmax(0,1fr)}
+  .bgbox{grid-column:1;grid-row:1;align-self:start}
+  .left{grid-column:2;grid-row:1}
+  .fleetbox{grid-column:1/-1}
+  .bgs{grid-auto-flow:row;grid-auto-columns:auto;overflow:visible}
+}
+/* Mobile-first play mode: keep the game and primary control large and easy to reach. */
+@media (max-width:600px){
+  body{
+    padding-top:max(8px,env(safe-area-inset-top,0px));
+    padding-bottom:max(20px,env(safe-area-inset-bottom,0px));
+    padding-left:max(8px,env(safe-area-inset-left,0px));
+    padding-right:max(8px,env(safe-area-inset-right,0px));
+    font-size:15px;
+    overscroll-behavior-y:contain;
+  }
+  .wrap,.cols,.mainc{gap:10px}
+  .top{align-items:center;gap:8px}
+  .top>div:first-child{min-width:0;flex:1}
+  .eyebrow{font-size:7px;margin-bottom:3px;white-space:nowrap}
+  h1{font-size:26px;white-space:nowrap}
+  .rod{order:3;width:100%;font-size:13px;padding:4px 8px}
+  .mute{font-size:13px;padding:5px 8px;box-shadow:2px 2px 0 var(--shadow)}
+  .screen{border-width:2px;box-shadow:2px 2px 0 var(--shadow)}
+  #game{min-height:44vw;max-height:46vh;object-fit:contain;background:#000}
+  .pad{margin-top:8px;min-height:68px;padding:9px 12px 8px;box-shadow:0 4px 0 #7a5513}
+  #padMain{font-size:21px}
+  #padSub{font-size:13px}
+  .bgbox{padding:8px}
+  .bgbox h2{font-size:16px;margin-bottom:5px}
+  .bgs{grid-auto-columns:92px;scroll-snap-type:x proximity}
+  .bgs li{scroll-snap-align:start}
+  .bg span{font-size:12px;left:6px;right:6px;bottom:6px}
+  .fleetbox{padding:10px}
+  .fleet{grid-template-columns:1fr 1fr;gap:7px}
+  .ac{padding:5px;border-width:2px}
+  .ac h3{font-size:16px}
+  .ac .kind{font-size:12px}
+  .chips{display:none}
+  .odds{padding:10px}
+  .oddsscroll{max-height:280px}
+  .dlg{width:min(92%,340px);padding:12px 10px}
+  .dlg h2{font-size:22px}
+  .dev{padding-bottom:8px}
+}
+@media (max-width:380px){
+  h1{font-size:23px}
+  .fleet{grid-template-columns:1fr}
+}
+@media (max-height:500px) and (orientation:landscape){
+  body{padding-block:4px 12px}
+  .top{display:none}
+  .cols{grid-template-columns:minmax(0,1.6fr) minmax(220px,.8fr);align-items:start}
+  .mainc{grid-template-columns:84px minmax(0,1fr)}
+  .bgbox{grid-column:1;grid-row:1}
+  .left{grid-column:2;grid-row:1}
+  .fleetbox{grid-column:1/-1}
+  .bgs{grid-auto-flow:row;grid-auto-columns:auto;overflow:visible}
+  .bgbox h2{font-size:13px}
+  .bg span{font-size:11px}
+  #game{max-height:62vh}
+  .pad{min-height:48px;margin-top:5px;padding:5px}
+  #padMain{font-size:17px}
+  #padSub{font-size:11px}
+  .fleetbox,.odds,.dev{display:none}
+}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div><p class="eyebrow">KAI · 항공기 복구 프로젝트</p><h1>전투기를 낚아라</h1></div>
+    <div class="rod box" aria-live="polite"><span class="rodi" id="rodI"></span><span id="rodT"></span></div>
+    <button class="mute" id="mute" type="button" aria-pressed="false">소리 켜짐</button>
+  </header>
+  <div class="cols">
+  <div class="mainc">
+  <section class="left">
+    <div class="screen" id="screen">
+      <canvas id="game" width="400" height="200" aria-label="강가 낚시 화면"></canvas>
+      <div class="popup" id="popup" hidden>
+        <div class="dlg">
+          <p class="tag" id="popTag"></p>
+          <div class="spr" id="popSprite"></div>
+          <h2 id="popName"></h2>
+          <p class="meta" id="popMeta"></p>
+          <p class="note" id="popNote"></p>
+          <p class="go">눌러서 계속</p>
+        </div>
+      </div>
+    </div>
+    <button class="pad" id="pad" type="button" data-state="idle"><span id="padMain"></span><span id="padSub"></span></button>
+  </section>
+  <section class="bgbox box" aria-label="낚시터 배경 고르기">
+    <h2>낚시터 배경</h2>
+    <ul class="bgs" id="bgs"></ul>
+  </section>
+  <section class="fleetbox box" aria-label="복구할 항공기">
+    <div class="hh"><h2>우리가 만들 항공기</h2><p id="totalNum"></p></div>
+    <ul class="fleet" id="fleet"></ul>
+    <p class="note-line" id="fleetNote"></p>
+  </section>
+  </div>
+  <aside class="odds box"><div class="hh"><h2>낚시 확률표</h2></div><p class="note-line" id="oddsNote"></p><div class="oddsscroll"><table class="oddst" id="oddsT"><tbody></tbody></table></div></aside>
+  </div>
+  <details class="dev">
+    <summary>테스트 도구</summary>
+    <div>
+      <button type="button" id="dev1">부품 1개 추가</button>
+      <button type="button" id="devNear">하나만 남기고 채우기</button>
+      <button type="button" id="devReset">진행 초기화</button>
+    </div>
+  </details>
+</div>
+
+<script>
+(() => {
+'use strict';
+const W = 400, H = 200;
+const $ = s => document.querySelector(s);
+const R = (c, x, y, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), w, h); };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const rnd = (a, b) => a + Math.random() * (b - a);
+function shade(hex, amt) {
+  const n = parseInt(hex.slice(1), 16);
+  const f = amt < 0 ? 0 : 255, p = Math.abs(amt);
+  const ch = [n >> 16 & 255, n >> 8 & 255, n & 255].map(v => Math.round(lerp(v, f, p)));
+  return '#' + ch.map(v => v.toString(16).padStart(2, '0')).join('');
+}
+function mix(a, b, t) {
+  const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
+  const ch = [16, 8, 0].map(s => Math.round(lerp(pa >> s & 255, pb >> s & 255, t)));
+  return '#' + ch.map(v => v.toString(16).padStart(2, '0')).join('');
+}
+function mulberry(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function mk(w, h) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  c.getContext('2d').imageSmoothingEnabled = false;
+  return c;
+}
+function disc(c, cx, cy, r, col) {
+  for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (x * x + y * y <= r * r + r * .6) R(c, cx + x, cy + y, 1, 1, col);
+}
+function line(c, x0, y0, x1, y1, col) {
+  x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1);
+  const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+  let err = dx + dy;
+  for (let n = 0; n < 600; n++) {
+    R(c, x0, y0, 1, 1, col);
+    if (x0 === x1 && y0 === y1) break;
+    const e2 = 2 * err;
+    if (e2 >= dy) { err += dy; x0 += sx; }
+    if (e2 <= dx) { err += dx; y0 += sy; }
+  }
+}
+
+/* ---------- 데이터 ---------- */
+const P = (p, c) => ({ p, c }), Dd = (x, y, r, c) => ({ d: [x, y, r, c] });
+const roundel = (x, y) => [Dd(x, y, 3, '#f1f1f1'), Dd(x, y, 2, '#d1383a'), P([[x - 2, y + 1], [x + 2, y + 1], [x + 1, y + 2], [x - 1, y + 2]], '#2c5db0')];
+const mkP = (a, id, name, diff, mot, polys) => ({ id: a + '_' + id, ac: a, name, diff, mot, polys });
+function fighter(a, c, prop, acc, rn) {
+  const m = (...r) => mkP(a, ...r), dk = shade(c, -.5), md = shade(c, -.22), lt = shade(c, .22), px = prop ? 82 : 90;
+  const fus = prop ? [[16, 26], [40, 23], [70, 23], [82, 27], [82, 34], [40, 35], [16, 33]] : [[16, 24], [44, 21], [76, 22], [90, 27], [90, 34], [44, 35], [16, 34]];
+  const tail = prop ? [[12, 27], [10, 10], [20, 10], [30, 25]] : [[12, 25], [8, 6], [20, 6], [34, 23]];
+  return [
+    m('gear', '랜딩기어', 35, 'smooth', [P([[44, 35], [46, 35], [46, 46], [44, 46]], '#c9ccd2'), P([[76, 34], [78, 34], [78, 46], [76, 46]], '#c9ccd2'), Dd(45, 48, 3, '#171a20'), Dd(45, 48, 2, '#3b414b'), Dd(77, 48, 3, '#171a20'), Dd(77, 48, 2, '#3b414b')]),
+    prop ? m('engine', '프로펠러 엔진', 55, 'dart', [P([[82, 28], [90, 31], [82, 34]], '#2a2f37'), P([[88, 18], [90, 18], [90, 44], [88, 44]], '#2a2f37')])
+         : m('engine', '엔진', 60, 'dart', [P([[6, 26], [17, 24], [17, 34], [6, 33]], dk), P([[2, 28], [6, 27], [6, 32], [2, 31]], '#e58a3a')]),
+    m('tail', '수직 꼬리날개', 45, 'mixed', [P(tail, c), P([[tail[1][0], tail[1][1]], [tail[2][0], tail[2][1]], [tail[2][0] - 1, tail[2][1] + 3], [tail[1][0], tail[1][1] + 3]], acc)]),
+    m('body', '동체', 30, 'smooth', [P(fus, c), P([[16, 31], [px - 2, 31], [px, 34], [44, 35], [16, 34]], md), P([[40, 25], [74, 25], [74, 26], [40, 26]], lt), ...roundel(50, 28)]),
+    ...(prop ? [] : [m('radar', rn, 55, 'mixed', [P([[90, 27], [108, 31], [90, 34]], md), P([[104, 30], [108, 31], [104, 32]], '#2a2f37')])]),
+    m('wing', '주익', 65, 'mixed', [P([[40, 31], [66, 31], [54, 44], [36, 44]], md), P([[40, 31], [66, 31], [64, 33], [38, 33]], lt)]),
+    m('canopy', '조종석 캐노피', 50, 'sink', [P(prop ? [[50, 23], [54, 16], [68, 16], [72, 24]] : [[58, 22], [64, 15], [74, 15], [84, 24]], '#6fa8c8'), P(prop ? [[54, 22], [56, 18], [62, 18], [62, 22]] : [[62, 21], [66, 17], [70, 17], [70, 21]], '#a8d3e8')])
+  ];
+}
+function heli(a, c, lah) {
+  const m = (...r) => mkP(a, ...r), dk = shade(c, -.5), md = shade(c, -.22);
+  const q = (p, col) => P(p.map(([x, y]) => [x, y + 4]), col), dq = (x, y, r, col) => Dd(x, y + 4, r, col);
+  const fus = lah ? [[56, 26], [70, 23], [92, 30], [94, 34], [84, 37], [56, 37]] : [[56, 24], [74, 21], [90, 27], [92, 35], [84, 39], [56, 39]];
+  return [
+    m('gear', lah ? '스키드' : '랜딩기어', 35, 'smooth', [q([[62, 36], [64, 36], [64, 45], [62, 45]], dk), q([[82, 36], [84, 36], [84, 45], [82, 45]], dk), q([[54, 45], [94, 45], [96, 47], [52, 47]], '#2a2f37')]),
+    m('tail', '꼬리·테일로터', 45, 'smooth', [q([[18, 28], [56, 26], [56, 32], [18, 31]], c), q([[14, 29], [12, 15], [20, 15], [26, 28]], md), dq(12, 22, 5, '#2f353d'), dq(12, 22, 2, '#aab2bd')]),
+    m('body', '동체', 30, 'smooth', [q(fus, c), q(lah ? [[56, 33], [84, 33], [84, 37], [56, 37]] : [[56, 34], [88, 34], [84, 39], [56, 39]], md), ...roundel(66, 34)]),
+    m('engine', '엔진', 55, 'dart', [q([[58, 17], [74, 16], [77, 22], [56, 23]], shade(c, -.25)), q([[53, 18], [58, 17], [58, 22], [53, 22]], '#2a2f37')]),
+    m('cockpit', '조종석', 50, 'sink', [q(lah ? [[72, 23], [80, 20], [90, 29], [78, 30]] : [[78, 24], [88, 28], [89, 33], [78, 33]], '#6fa8c8'), q(lah ? [[75, 24], [79, 22], [83, 26], [77, 27]] : [[80, 26], [85, 28], [85, 30], [80, 30]], '#a8d3e8')]),
+    ...(lah ? [m('wing', '스터브윙·무장', 60, 'mixed', [q([[64, 33], [78, 33], [76, 38], [62, 38]], dk), q([[64, 38], [82, 38], [82, 41], [64, 41]], '#3b414b'), q([[82, 38], [85, 38], [85, 41], [82, 41]], '#d1383a')])] : []),
+    m('rotor', '메인로터', 70, 'dart', [q([[64, 10], [66, 10], [66, 17], [64, 17]], '#2f353d'), q([[14, 8], [114, 6], [114, 9], [14, 11]], '#2f353d')])
+  ];
+}
+const AIRCRAFT = [
+  { id: 'kf21', name: 'KF-21 보라매', kind: '4.5세대 전투기', parts: fighter('kf21', '#a9b4c0', false, '#d1383a', 'AESA 레이더') },
+  { id: 'fa50', name: 'FA-50 골든이글', kind: '경공격기', parts: fighter('fa50', '#8ea4bc', false, '#e0b030', '레이더 노즈') },
+  { id: 'kt1', name: 'KT-1 웅비', kind: '기본훈련기', parts: fighter('kt1', '#e9e6dc', true, '#e0702a') },
+  { id: 'kuh', name: 'KUH-1 수리온', kind: '기동헬기', parts: heli('kuh', '#7a8e73', false) },
+  { id: 'lah', name: 'LAH 소형무장헬기', kind: '공격헬기', parts: heli('lah', '#6b7a5c', true) }
+];
+const ALLP = AIRCRAFT.flatMap(a => a.parts);
+const fishP = (b, l) => [P([[2, 5], [9, 10], [2, 15]], shade(b, -.3)), P([[6, 10], [12, 5], [22, 5], [28, 10], [22, 16], [12, 16]], b), P([[10, 13], [24, 13], [22, 16], [12, 16]], l), P([[14, 2], [20, 2], [18, 5], [14, 5]], shade(b, -.3)), Dd(24, 9, 1, '#0d1117')];
+const mkJ = (id, name, kind, w, diff, mot, note, polys) => ({ id: 'j_' + id, name, kind, w, diff, mot, note, polys, junk: true });
+const JUNK = [
+  mkJ('weed', '해초', '해초', 12, 10, 'smooth', '꽝! 미끌미끌한 해초가 걸렸다.', [P([[5, 22], [9, 22], [7, 4]], '#2f8a56'), P([[9, 22], [14, 22], [13, 2]], '#47a86c'), P([[14, 22], [18, 22], [19, 8]], '#2f8a56')]),
+  mkJ('boot', '낡은 장화', '쓰레기', 6, 20, 'smooth', '꽝! 누가 버린 장화 한 짝이다.', [P([[6, 2], [14, 2], [14, 16], [24, 18], [24, 24], [6, 24]], '#7a5230'), P([[6, 2], [14, 2], [14, 5], [6, 5]], '#a07040'), P([[6, 22], [24, 22], [24, 25], [6, 25]], '#3a2a1a')]),
+  mkJ('can', '빈 깡통', '쓰레기', 6, 20, 'smooth', '꽝! 찌그러진 빈 깡통이다.', [P([[4, 6], [16, 6], [16, 24], [4, 24]], '#aab2bd'), P([[4, 4], [16, 4], [16, 6], [4, 6]], '#d6dde4'), P([[4, 12], [16, 12], [16, 18], [4, 18]], '#d1383a')]),
+  mkJ('bag', '비닐봉지', '쓰레기', 6, 15, 'smooth', '꽝! 물속을 떠다니던 비닐봉지다.', [P([[4, 8], [20, 8], [22, 22], [2, 22]], '#dfe9f2'), P([[8, 2], [10, 2], [10, 8], [8, 8]], '#b9c7d4'), P([[14, 2], [16, 2], [16, 8], [14, 8]], '#b9c7d4'), P([[8, 12], [10, 12], [10, 20], [8, 20]], '#b9c7d4')]),
+  mkJ('branch', '나뭇가지', '쓰레기', 6, 15, 'smooth', '꽝! 물에 빠진 나뭇가지다.', [P([[2, 16], [26, 10], [26, 13], [2, 19]], '#7a5a36'), P([[10, 15], [14, 6], [16, 7], [13, 16]], '#7a5a36'), P([[18, 12], [22, 5], [24, 6], [21, 13]], '#7a5a36')]),
+  mkJ('pirami', '피라미', '물고기', 10, 20, 'smooth', '꽝! 작은 피라미다. 부품은 아니다.', fishP('#86b4cc', '#e6eef2')),
+  mkJ('crucian', '붕어', '물고기', 8, 25, 'mixed', '꽝! 붕어가 올라왔다. 부품은 아니다.', fishP('#a98a52', '#d8c58a')),
+  mkJ('carp', '잉어', '물고기', 4, 35, 'mixed', '꽝! 커다란 잉어다. 부품은 아니다.', fishP('#d38b3c', '#f0d28a'))
+];
+
+/* ---------- 저장 ---------- */
+const KEY = 'catch-fighters-v1';
+let save = { parts: {}, target: null, casts: 0 };
+try {
+  const o = null;
+  if (o && typeof o === 'object') { save.parts = o.parts || {}; save.target = o.target || null; }
+} catch (e) { /* 저장소를 쓸 수 없으면 이번 세션만 유지 */ }
+function persist() { }
+const have = p => !!save.parts[p.id];
+const missing = () => ALLP.filter(p => !have(p));
+const allDone = () => missing().length === 0;
+const acDone = a => a.parts.every(have);
+
+/* ---------- 소리 ---------- */
+let actx = null, muted = false;
+function ac() {
+  if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { } }
+  if (actx && actx.state === 'suspended') actx.resume();
+  return actx;
+}
+function tone(f, d, o) {
+  o = o || {};
+  if (muted) return;
+  const a = ac(); if (!a) return;
+  const t = a.currentTime + (o.at || 0);
+  const os = a.createOscillator(), g = a.createGain();
+  os.type = o.type || 'square';
+  os.frequency.setValueAtTime(f, t);
+  if (o.to) os.frequency.exponentialRampToValueAtTime(o.to, t + d);
+  g.gain.setValueAtTime(o.v || .04, t);
+  g.gain.exponentialRampToValueAtTime(.0001, t + d);
+  os.connect(g); g.connect(a.destination);
+  os.start(t); os.stop(t + d + .02);
+}
+const sfx = {
+  cast() { tone(520, .25, { to: 180, type: 'triangle', v: .07 }); },
+  splash() { tone(220, .12, { to: 90, type: 'sawtooth', v: .04 }); tone(140, .2, { to: 60, type: 'triangle', v: .05, at: .05 }); },
+  bite() { tone(880, .09); tone(1175, .12, { at: .1 }); },
+  hook() { tone(300, .1, { to: 700 }); },
+  catch() { [523, 659, 784, 1047].forEach((f, i) => tone(f, .14, { at: i * .09 })); },
+  part() { [392, 523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, .16, { at: i * .08, v: .05 })); },
+  fail() { tone(260, .3, { to: 90, type: 'sawtooth', v: .05 }); },
+  early() { tone(200, .12, { to: 150 }); }
+};
+
+/* ---------- 배경 ---------- */
+const edgeX = y => 74 + (y - 104) * .5;
+const bedY = x => 178 + Math.round(3 * Math.sin(x * .07) + 2 * Math.sin(x * .19));
+const skyC = mk(W, H), sceneC = mk(W, H), bankC = mk(W, H);
+
+const SAND = ['#b39b66', '#9b8556', '#cdb97f'], PEBBLE = ['#7d6a45', '#d4c08a'], ROCK = ['#6d7782', '#8a95a0'];
+const DAY_BANK = { top: '#7ccb62', grass: '#5aac4b', dirt: ['#6a452a', '#946a43', '#7e5636'], edge: '#4a2f1b', tuft: '#6dc457', box: ['#8a5a33', '#a8723f', '#e6c15a'] };
+const THEMES = [
+  { id: 'day', name: '맑은 낮',
+    sky: ['#4f9fdc', '#62afe4', '#78bde9', '#90cbee', '#a9d9f3', '#c3e5f7', '#dbf1fb'],
+    orb: [[252, 30, 13, '#e8f6fc'], [252, 30, 9, '#fff2b8']], cloud: ['#ffffff', '#d6e6f2'],
+    far: '#7fa7c0', cap: '#e4eef5', capMin: 36, capH: 2, near: '#4d8f5e', trees: [['#2e7048', '#245a3a']], ridge: ['#3a7a46', '#2a5c36'],
+    water: ['#4aa6da', '#17476f'], shaft: 'rgba(255,255,255,0.06)', glint: '#d6f0ff',
+    sand: SAND, pebble: PEBBLE, rock: ROCK, weed: ['#2f8a56', '#47a86c'], bank: DAY_BANK },
+  { id: 'sunset', name: '노을',
+    sky: ['#32397f', '#5a4592', '#8d4f9a', '#c25c8f', '#ea7b7a', '#f7a574', '#fcc98b'],
+    orb: [[250, 72, 21, '#f4946f'], [250, 72, 15, '#ffc07a'], [250, 72, 11, '#ffe6a0']], cloud: ['#ffd6c4', '#e7a0b2'],
+    far: '#6a5a9c', cap: '#f3a08a', capMin: 36, capH: 2, near: '#3f5a68', trees: [['#1f4a44', '#173a36']], ridge: ['#2e5a48', '#224636'],
+    water: ['#ec8d86', '#26295e'], shaft: 'rgba(255,205,150,0.10)', glint: '#ffd9b8',
+    sand: ['#a8896a', '#876b52', '#c8a67e'], pebble: ['#6b5444', '#d2b48e'], rock: ['#5b5a7c', '#7a7aa0'], weed: ['#2b6a58', '#3f8a6e'], tint: ['#e0708a', .18],
+    bank: { top: '#a6b85a', grass: '#7a9f4a', dirt: ['#5e4030', '#86593f', '#704a36'], edge: '#3f2a22', tuft: '#8fb356', box: ['#7a4f33', '#98643f', '#e6c15a'] } },
+  { id: 'night', name: '별밤', stars: 70,
+    sky: ['#070b1f', '#0b1230', '#101a3f', '#16244f', '#1d2f5e', '#273c6c', '#31497a'],
+    orb: [[252, 30, 16, '#1d2a55'], [252, 30, 12, '#eef0d8'], [247, 27, 3, '#cdd3b8'], [257, 34, 2, '#cdd3b8'], [255, 24, 1, '#cdd3b8']], cloud: ['#2b3963', '#1d2849'],
+    far: '#2c3d63', cap: '#7e93bd', capMin: 36, capH: 2, near: '#1c3a40', trees: [['#0f2e2c', '#0a2322']], ridge: ['#16402f', '#0f2e22'],
+    water: ['#1b4a7a', '#050f24'], shaft: 'rgba(190,210,255,0.05)', glint: '#9fc4f0',
+    sand: ['#5e5440', '#4a4232', '#76694c'], pebble: ['#3b3426', '#8a7e5e'], rock: ['#3a4252', '#52607a'], weed: ['#1f5a46', '#2f7a5e'], tint: ['#0a1030', .5],
+    bank: { top: '#3f7a4a', grass: '#2c5a3a', dirt: ['#2e2018', '#47321f', '#3a281a'], edge: '#1e140e', tuft: '#3f7a4a', box: ['#4a3220', '#5e4128', '#b89a44'] } },
+  { id: 'winter', name: '설경',
+    sky: ['#8fb2cc', '#a5c2d8', '#bcd3e3', '#cfe0ec', '#dfeaf2', '#ebf2f7', '#f4f8fb'],
+    orb: [[252, 30, 12, '#eef4f8'], [252, 30, 8, '#fffbe6']], cloud: ['#f7fafc', '#cfdce6'],
+    far: '#9fb6c8', cap: '#ffffff', capMin: 18, capH: 6, near: '#c8dae4', trees: [['#d4e4ec', '#3f6e5c']], ridge: ['#e6f0f5', '#b9cbd6'],
+    water: ['#7fc2d6', '#1d5068'], shaft: 'rgba(255,255,255,0.08)', glint: '#ffffff',
+    sand: ['#9aa6a8', '#7f8d90', '#c3cccd'], pebble: ['#6b7678', '#c9d3d4'], rock: ['#7a8490', '#a5afba'], weed: ['#3d8a86', '#5fb0a8'], tint: ['#cfe4f0', .12],
+    bank: { top: '#ffffff', grass: '#e4eef3', dirt: ['#6b5a4c', '#8a7766', '#7a6858'], edge: '#4a3a2e', tuft: '#ffffff', box: ['#8a5a33', '#f4fafc', '#e6c15a'] } },
+  { id: 'autumn', name: '가을', round: true,
+    sky: ['#6fa8d8', '#86b9e0', '#a2c9e4', '#c4d6dc', '#e6dfc9', '#f4dfb4', '#fbe3a6'],
+    orb: [[252, 30, 13, '#fff4cf'], [252, 30, 9, '#ffd877']], cloud: ['#fff6e6', '#ecd7b8'],
+    far: '#a58f86', cap: '#f3e6c8', capMin: 999, capH: 2, near: '#8c6a3c',
+    trees: [['#d9702a', '#f0a040'], ['#c2392b', '#e8663f'], ['#e0a02e', '#f6d060'], ['#8a9a3a', '#b0c05a']], ridge: ['#8f8a3a', '#6f6a2c'],
+    water: ['#4fa0b8', '#1c4658'], shaft: 'rgba(255,240,200,0.07)', glint: '#e8f6e8',
+    sand: SAND, pebble: PEBBLE, rock: ROCK, weed: ['#3a7a4a', '#5a9a5a'], tint: ['#d08a30', .1],
+    bank: { top: '#d3b44a', grass: '#b8993a', dirt: DAY_BANK.dirt, edge: DAY_BANK.edge, tuft: '#e0a838', box: DAY_BANK.box } }
+];
+let theme = THEMES[0];
+
+function buildSky(c, th) {
+  th.sky.forEach((col, i) => R(c, 0, i * 15, W, i === 6 ? H - 90 : 15, col));
+  if (th.stars) {
+    const r = mulberry(3), mx = th.orb[0][0], my = th.orb[0][1];
+    for (let n = 0; n < th.stars; n++) {
+      const x = Math.floor(r() * W), y = 2 + Math.floor(r() * 84), big = r() < .12;
+      if (Math.hypot(x - mx, y - my) > 22) R(c, x, y, big ? 2 : 1, big ? 2 : 1, n % 3 ? '#ffffff' : '#9fb4e0');
+    }
+  }
+  th.orb.forEach(o => disc(c, o[0], o[1], o[2], o[3]));
+}
+function tree(c, x, base, h, cols, round) {
+  if (round) {
+    const r = Math.max(4, Math.round(h / 2.3)), cy = base - r - 3;
+    R(c, x - 1, cy + r - 2, 2, base - cy - r + 4, '#5a3b24');
+    disc(c, x, cy, r, cols[0]); disc(c, x - 1, cy - 1, Math.max(2, r - 3), cols[1]);
+    return;
+  }
+  for (let k = 0; k < h; k++) {
+    const w = Math.round(1 + (k / h) * (h / 3 + 2));
+    R(c, x - (w >> 1), base - h + k, w, 1, k % 4 === 3 ? cols[1] : cols[0]);
+  }
+  R(c, x, base, 1, 2, '#5a3b24');
+}
+function buildScene(c, th) {
+  const rng = mulberry(7), crng = mulberry(99), tn = k => th.tint ? mix(k, th.tint[0], th.tint[1]) : k;
+  for (let x = 0; x < W; x++) {
+    const h1 = Math.round(26 + 12 * Math.sin(x * .021 + 1) + 7 * Math.sin(x * .057 + .5));
+    R(c, x, 104 - h1, 1, h1, th.far);
+    if (h1 > th.capMin) R(c, x, 104 - h1, 1, th.capH, th.cap);
+    const h2 = Math.round(12 + 7 * Math.sin(x * .035 + 2) + 3 * Math.sin(x * .12));
+    R(c, x, 104 - h2, 1, h2, th.near);
+  }
+  for (let x = 128; x < W; x += 9 + Math.floor(rng() * 5)) tree(c, x, 102, 12 + Math.floor(rng() * 11), th.trees[Math.floor(crng() * th.trees.length)], th.round);
+  R(c, 0, 101, W, 3, th.ridge[0]);
+  R(c, 0, 103, W, 1, th.ridge[1]);
+  for (let y = 104; y < H; y++) R(c, 0, y, W, 1, mix(th.water[0], th.water[1], (y - 104) / 96));
+  [120, 170, 225, 280].forEach(s => { for (let k = 0; k < 72; k++) R(c, s - Math.round(k * .45), 106 + k, 2, 1, th.shaft); });
+  for (let x = 0; x < W; x++) {
+    const by = bedY(x);
+    R(c, x, by, 1, H - by, th.sand[0]);
+    R(c, x, by + 4, 1, H - by - 4, th.sand[1]);
+    R(c, x, by, 1, 1, th.sand[2]);
+  }
+  for (let n = 0; n < 80; n++) {
+    const x = Math.floor(rng() * W), y = bedY(x) + 2 + Math.floor(rng() * 14);
+    if (y < H) R(c, x, y, 2, 1, rng() < .5 ? th.pebble[0] : th.pebble[1]);
+  }
+  [[150, 5], [205, 4], [246, 6], [118, 4]].forEach(([x, r]) => {
+    const by = bedY(x);
+    disc(c, x, by - 1, r, th.rock[0]); disc(c, x - 1, by - 2, Math.max(2, r - 2), th.rock[1]);
+  });
+  // 물 위로 솟은 추락한 KF-21의 꼬리날개
+  const tail = [[282, 105], [286, 86], [296, 83], [301, 97], [299, 105]];
+  fillPoly(c, tail, (x, y) => y < 90 ? tn('#7a8592') : tn('#59636f'), 0, 0);
+  for (let d = -2; d <= 2; d++) for (let e = -2; e <= 2; e++) if (d * d + e * e <= 10) R(c, 292 + d, 94 + e, 1, 1, tn('#f1f1f1'));
+  for (let d = -2; d <= 2; d++) for (let e = -2; e <= 2; e++) if (d * d + e * e <= 5) R(c, 292 + d, 94 + e, 1, 1, e < 0 || (e === 0 && d < 0) ? tn('#d1383a') : tn('#2c5db0'));
+  R(c, 280, 104, 24, 1, th.glint);
+}
+function buildBank(c, th) {
+  const rng = mulberry(21), b = th.bank;
+  for (let y = 104; y < H; y++) {
+    const ex = Math.round(edgeX(y));
+    for (let x = 0; x <= ex; x++) {
+      let col;
+      if (y < 108) col = y === 104 ? b.top : b.grass;
+      else {
+        const r = rng();
+        col = r < .12 ? b.dirt[0] : r < .2 ? b.dirt[1] : b.dirt[2];
+      }
+      if (x >= ex - 1 && y >= 108) col = b.edge;
+      R(c, x, y, 1, 1, col);
+    }
+  }
+  for (let x = 0; x < 72; x += 3) R(c, x, 102 + (rng() < .5 ? 0 : 1), 1, 2, b.tuft);
+  R(c, 12, 95, 10, 9, b.box[0]); R(c, 12, 95, 10, 2, b.box[1]); R(c, 16, 99, 2, 2, b.box[2]);
+}
+function renderTheme(th, sky, scene, bank) {
+  [[sky, buildSky], [scene, buildScene], [bank, buildBank]].forEach(([cv, fn]) => { const g = cv.getContext('2d'); g.clearRect(0, 0, W, H); fn(g, th); });
+}
+function setTheme(id) {
+  theme = THEMES.find(t => t.id === id) || THEMES[0];
+  renderTheme(theme, skyC, sceneC, bankC);
+  document.querySelectorAll('.bg').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === theme.id)));
+}
+function buildPicker() {
+  const ul = $('#bgs');
+  THEMES.forEach(th => {
+    const cs = [mk(W, H), mk(W, H), mk(W, H)], full = mk(W, H), fg = full.getContext('2d');
+    renderTheme(th, cs[0], cs[1], cs[2]);
+    cs.forEach((cv, i) => { fg.drawImage(cv, 0, 0); if (i === 0) [[30, 14], [150, 30], [250, 8], [90, 54]].forEach(q => cloud(fg, q[0], q[1], th.cloud)); });
+    const li = document.createElement('li'), b = document.createElement('button'), cv = document.createElement('canvas'), sp = document.createElement('span');
+    cv.width = 160; cv.height = 80; cv.setAttribute('aria-hidden', 'true');
+    const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(full, 0, 0, 160, 80);
+    b.type = 'button'; b.className = 'bg'; b.dataset.id = th.id; b.title = th.name + ' 배경'; b.setAttribute('aria-pressed', 'false');
+    sp.textContent = th.name;
+    b.addEventListener('click', () => setTheme(th.id));
+    b.append(cv, sp); li.appendChild(b); ul.appendChild(li);
+  });
+}
+function inPoly(pts, x, y) {
+  let c = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const xi = pts[i][0], yi = pts[i][1], xj = pts[j][0], yj = pts[j][1];
+    if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) c = !c;
+  }
+  return c;
+}
+function fillPoly(c, pts, fn, ox, oy) {
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  pts.forEach(p => { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); });
+  for (let y = Math.floor(y0); y <= Math.ceil(y1); y++) for (let x = Math.floor(x0); x <= Math.ceil(x1); x++) {
+    if (inPoly(pts, x + .5, y + .5)) R(c, x + ox, y + oy, 1, 1, fn(x, y));
+  }
+}
+buildPicker(); setTheme('day');
+
+/* ---------- 게임 상태 ---------- */
+const cv = $('#game'), ctx = cv.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+const pad = $('#pad');
+const S = { name: 'idle', t: 0 };
+const PAD = {
+  idle: ['꾹 눌러서 던지기', '스페이스바 · 마우스 · 터치'],
+  charging: ['놓으면 던진다!', '오래 누를수록 멀리, 깊이 날아간다'],
+  casting: ['휘익…', ''],
+  waiting: ['찌를 지켜보는 중…', '입질 전에 누르면 줄을 감는다'],
+  bite: ['지금이다!', '눌러서 낚싯대를 챈다'],
+  minigame: ['눌러서 멈추기!', '흰 막대가 초록 칸에 있을 때 누르세요'],
+  landing: ['끌어올리는 중…', ''],
+  result: ['계속하기', '아무 키나 눌러서 닫기']
+};
+function setState(n, msg) {
+  S.name = n; S.t = 0;
+  const p = n === 'fail' ? [msg || '놓쳤다…', '잠시 후 다시 던질 수 있다'] : (n === 'idle' && allDone()) ? ['모든 항공기 복구 완료!', '테스트 도구에서 초기화할 수 있다'] : PAD[n];
+  $('#padMain').textContent = p[0]; $('#padSub').textContent = p[1];
+  pad.dataset.state = n;
+}
+const PL = { x: 56, y: 104 };
+const HAND = { x: 61, y: 92 };
+const TX = 346, TW = 16, TY = 30, TH = 140, GX = 372, GW = 12, PX = 338, PY = 18, PW = 60, PH = 168, FISH_H = 10;
+let power = 0, castX = 180, depth = .5, waitT = 0, waitTotal = 1, biteLeft = 0;
+let pending = null, mg = null, biter = null, flying = null, lastResult = null, castFrom = { x: 80, y: 70 };
+const bob = { x: 0, y: 104, dip: 0 };
+const particles = [];
+const clouds = [{ x: 30, y: 14, v: 3 }, { x: 150, y: 30, v: 2 }, { x: 250, y: 8, v: 4 }, { x: 90, y: 54, v: 1.5 }];
+const ambient = [];
+let hold = false, ptr = false, key = false;
+
+const PART_CHANCE = .7; // 기본 부품 확률 (낚싯대 보너스 제외)
+const YELLOW_CHANCE = .4; // 노란 칸에서 멈춖 때 잡힐 확률
+const DIFF_BASE = .5;
+const MARKER_SPEED = .9; // 흰색 막대 전체 속도 배율 (부품·쓰레기 공통)
+const JUNK_SPEED = .5; // 쓰레기가 걸렸을 때 흰색 막대 속도 배율 (1 = 부품과 동일) // 미니게임 난이도 계산용 기준 (확률을 올려도 난이도는 그대로)
+const GREEN_SCALE = 1.8; // 미니게임 초록 칸 배율 (1 = 원래 크기)
+const RODS = [{ name: '브론즈', col: '#c9803f' }, { name: '실버', col: '#c9d4e0' }, { name: '골드', col: '#f2c84b' }, { name: '에메랄드', col: '#3fd68a' }, { name: '다이아', col: '#4fe0e8' }, { name: '네더라이트', col: '#6b5560' }];
+const ROD_BONUS = .03; // 레벨 1단계당 부품 확률 증가량
+const ROD_STEP = 5; // 부품 몇 개마다 낚싯대가 강화되는지
+const rodLv = () => Math.min(RODS.length, 1 + Math.floor(ALLP.filter(have).length / ROD_STEP));
+const rodNow = () => RODS[rodLv() - 1];
+const partChance = () => PART_CHANCE + ROD_BONUS * (rodLv() - 1);
+const PWT = p => 100 - p.diff * .9, PSUM = ALLP.reduce((a, p) => a + PWT(p), 0), JSUM = JUNK.reduce((a, j) => a + j.w, 0);
+const baseProb = it => it.junk ? (1 - DIFF_BASE) * it.w / JSUM : DIFF_BASE * PWT(it) / PSUM;
+function odds() {
+  let pool = missing();
+  if (save.target) { const t = pool.filter(p => p.ac === save.target); if (t.length) pool = t; }
+  const pw = p => 100 - p.diff * .9, ps = pool.reduce((a, p) => a + pw(p), 0), js = JUNK.reduce((a, j) => a + j.w, 0), pc = pool.length ? partChance() : 0;
+  return { pool, pc, pp: p => pool.includes(p) ? pc * pw(p) / ps : 0, jp: j => (1 - pc) * j.w / js };
+}
+function rollCatch() {
+  const o = odds(); let r = Math.random();
+  for (const p of o.pool) { r -= o.pp(p); if (r <= 0) return { part: p }; }
+  for (const j of JUNK) { r -= o.jp(j); if (r <= 0) return { part: j }; }
+  return { part: JUNK[0] };
+}
+function tipPos() {
+  const hd = HAND;
+  switch (S.name) {
+    case 'charging': return { x: lerp(hd.x + 22, hd.x - 16, power), y: lerp(hd.y - 26, hd.y - 24, power) };
+    case 'casting': { const u = Math.min(1, S.t / .55 * 2.5); return { x: lerp(castFrom.x, hd.x + 26, u), y: lerp(castFrom.y, hd.y - 14, u) }; }
+    case 'waiting': return { x: hd.x + 24, y: hd.y - 20 };
+    case 'bite': return { x: hd.x + 24, y: hd.y - 20 + Math.sin(S.t * 60) * 1.2 };
+    case 'minigame': return { x: hd.x + 22, y: hd.y - 18 + Math.sin(S.t * 25) * 1.5 };
+    case 'landing': return { x: hd.x + 14, y: hd.y - 30 };
+    default: return { x: hd.x + 22, y: hd.y - 26 };
+  }
+}
+function spawn(x, y, n, cols) {
+  for (let i = 0; i < n; i++) particles.push({ x, y, vx: rnd(-45, 45), vy: rnd(-100, -30), life: rnd(.35, .7), col: cols[i % cols.length] });
+}
+function cast() {
+  power = Math.max(power, .06);
+  castX = lerp(112, 262, power); depth = power;
+  pending = rollCatch(depth); save.casts++;
+  sfx.cast();
+  castFrom = tipPos();
+  setState('casting');
+}
+function land() {
+  bob.x = castX; bob.y = 104; bob.dip = 0;
+  spawn(castX, 104, 10, ['#d6f0ff', '#8fd0f0']); sfx.splash();
+  waitTotal = waitT = rnd(1.6, 4.6);
+  const f = null;
+  biter = { f, sx: Math.min(312, castX + rnd(40, 85)), sy: 104 + rnd(24, 64), x: 0, y: 0, mode: 'in', vx: 0 };
+  biter.x = biter.sx; biter.y = biter.sy;
+  setState('waiting');
+}
+function startBite() {
+  setState('bite');
+  biteLeft = 1.1; sfx.bite();
+  $('#padMain').textContent = '입질이다! 지금!';
+  spawn(bob.x, 104, 6, ['#ffffff', '#d6f0ff']);
+}
+function reel(msg) {
+  biter = null; sfx.early();
+  setState('fail', msg);
+}
+function startMinigame() {
+  const dOf = p => clamp(Math.log(.12 / baseProb(p)) / Math.log(12), 0, 1), pl = odds().pool, d = pending.part.junk ? (pl.length ? pl.reduce((a, p) => a + dOf(p), 0) / pl.length : .5) : dOf(pending.part), gw0 = lerp(.24, .04, d) * GREEN_SCALE;
+  mg = { part: true, mot: pending.part.mot, gw: gw0, gs: rnd(.15, .98 - gw0), spd: (.8 + 3.7 * d * d) * (pending.part.junk ? JUNK_SPEED : 1) * MARKER_SPEED, pos: 0, dir: 1, grace: .3, stopped: false, hit: false, perfect: false, t: 0 };
+  sfx.hook();
+  spawn(bob.x, 104, 12, ['#ffffff', '#8fd0f0']);
+  setState('minigame');
+}
+function stopMarker() {
+  const m = mg; if (!m || m.stopped || m.grace > 0) return;
+  m.stopped = true; m.t = 0;
+  const inY = m.pos >= m.gs - m.gw * .5 && m.pos <= m.gs + m.gw * 1.5;
+  m.hit = (m.pos >= m.gs && m.pos <= m.gs + m.gw) || (inY && Math.random() < YELLOW_CHANCE);
+  m.perfect = m.hit && Math.abs(m.pos - (m.gs + m.gw / 2)) <= m.gw * .2;
+  if (m.hit) sfx.hook(); else sfx.early();
+}
+function updateMinigame(dt) {
+  const m = mg;
+  if (m.stopped) { m.t += dt; if (m.t > .7) { if (m.hit) catchSuccess(); else catchFail(); } return; }
+  m.grace = Math.max(0, m.grace - dt);
+  const sp = m.spd * (m.mot === 'dart' ? 1 + .35 * Math.sin(S.t * 5) : 1);
+  m.pos += m.dir * sp * dt;
+  if (m.pos >= 1) { m.pos = 1; m.dir = -1; } else if (m.pos <= 0) { m.pos = 0; m.dir = 1; }
+}
+function catchSuccess() {
+  const p = pending.part;
+  if (p.junk) { sfx.early(); lastResult = { part: p, junk: true }; flying = { part: p, sx: bob.x }; spawn(bob.x, 104, 8, ['#ffffff', '#8fd0f0']); setState('landing'); return; }
+  const ac = AIRCRAFT.find(a => a.id === p.ac);
+  save.parts[p.id] = true;
+  const done = acDone(ac);
+  if (done && save.target === ac.id) save.target = null;
+  persist(); sfx.part();
+  lastResult = { part: p, ac, done, all: allDone(), perfect: mg.perfect };
+  flying = { part: p, ac, sx: bob.x };
+  spawn(bob.x, 104, 14, ['#ffffff', '#ffe08a', '#8fd0f0']);
+  setState('landing');
+}
+function catchFail() {
+  sfx.fail();
+  if (biter) { biter.mode = 'flee'; biter.vx = 120; }
+  setState('fail', pending.part.junk ? '놓쳤다… 뭔가 도망갔다' : mg && Math.abs(mg.pos - (mg.gs + mg.gw / 2)) <= mg.gw ? '아깝다! 부품이 줄을 끊고 가라앉았다…' : '타이밍이 어긋났다… 부품이 가라앉았다');
+}
+function showPopup(r) {
+  const spr = $('#popSprite'); spr.replaceChildren();
+  const i1 = partIcon(null, r.part, 1), sc = Math.max(1, Math.min(5, Math.floor(220 / Math.max(i1.width, i1.height))));
+  spr.appendChild(partIcon(null, r.part, sc));
+  const t = $('#popTag'), nt = $('#popNote');
+  $('#popName').textContent = r.part.name;
+  if (r.junk) { t.textContent = '꽝!'; $('#popMeta').textContent = r.part.kind; nt.textContent = r.part.note; }
+  else {
+    const n = r.ac.parts.filter(have).length;
+    t.textContent = r.all ? '전부 복구!' : r.done ? '복구 완료!' : r.perfect ? 'PERFECT' : 'NEW PART';
+    $('#popMeta').textContent = r.ac.name + ' · ' + n + '/' + r.ac.parts.length;
+    const pn = ALLP.filter(have).length, up = pn > 0 && pn % ROD_STEP === 0 && pn / ROD_STEP < RODS.length ? ' 낚싯대 강화 → ' + rodNow().name + ' (부품 확률 +3%)' : '';
+    nt.textContent = r.all ? '모든 항공기를 복구했다! 하늘을 지킬 준비 끝.' + up : r.done ? r.ac.name + ' 복구 완료!' + up : up;
+  }
+  nt.hidden = !nt.textContent;
+  $('#popup').hidden = false;
+}
+function closePopup() { $('#popup').hidden = true; setState('idle'); }
+
+function update(dt) {
+  S.t += dt;
+  clouds.forEach(c => { c.x += c.v * dt; if (c.x > W + 10) c.x = -30; });
+  ambient.forEach(a => {
+    a.x += a.v * dt;
+    const lo = edgeX(a.y) + 10;
+    if (a.v > 0 && a.x > W + 24) a.x = lo;
+    if (a.v < 0 && a.x < lo) a.x = W + 24;
+  });
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i]; p.life -= dt; p.vy += 260 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+    if (p.life <= 0 || (p.y > 106 && p.vy > 0)) particles.splice(i, 1);
+  }
+  switch (S.name) {
+    case 'charging': power = Math.min(1, power + dt * .85); break;
+    case 'casting': if (S.t >= .55) land(); break;
+    case 'waiting': {
+      waitT -= dt;
+      if (biter) {
+        const u = clamp(1 - waitT / waitTotal, 0, 1), e = 1 - (1 - u) * (1 - u);
+        biter.x = lerp(biter.sx, castX + 5, e); biter.y = lerp(biter.sy, 118, e) + Math.sin(S.t * 6) * 1.5;
+      }
+      if (waitT <= 0) startBite();
+      break;
+    }
+    case 'bite':
+      bob.dip = 4 + Math.sin(S.t * 50) * 1.2;
+      biteLeft -= dt;
+      if (biteLeft <= 0) { if (biter) { biter.mode = 'flee'; biter.vx = 120; } bob.dip = 0; setState('fail', '너무 늦었다… 물고기가 도망갔다'); sfx.fail(); }
+      break;
+    case 'minigame': bob.dip = 2 + Math.sin(S.t * 30) * 1; updateMinigame(dt); break;
+    case 'landing': if (S.t >= .7) { bob.dip = 0; showPopup(lastResult); setState('result'); refreshUI(); } break;
+    case 'fail': if (S.t >= .8) setState('idle'); break;
+  }
+  if (biter && biter.mode === 'flee') { biter.x += biter.vx * dt; if (biter.x > W + 30) biter = null; }
+  if (S.name !== 'bite' && S.name !== 'minigame' && S.name !== 'waiting') bob.dip = 0;
+}
+
+/* ---------- 그리기 ---------- */
+function cloud(c, x, y, k) {
+  R(c, x + 6, y, 10, 3, k[0]); R(c, x + 2, y + 3, 20, 3, k[0]); R(c, x, y + 6, 24, 3, k[0]); R(c, x, y + 8, 24, 1, k[1]);
+}
+function drawWater(t) {
+  const c = ctx, k = Math.floor(t * 3);
+  for (let x = 80; x < W; x += 7) if (((x / 7 | 0) + k) % 3 === 0) R(c, x, 104, 4, 1, theme.glint);
+  for (let y = 112; y < 190; y += 14) {
+    const off = Math.floor(t * (6 + (y % 3) * 3));
+    for (let x = (y * 7 + off) % 24; x < W; x += 24) if (x > edgeX(y) + 8) R(c, x, y, 6, 1, 'rgba(255,255,255,0.10)');
+  }
+  [[142, 16], [178, 22], [216, 14], [240, 19], [262, 12]].forEach(([x, h]) => {
+    const by = bedY(x) + 1;
+    for (let k2 = 0; k2 < h; k2++) {
+      const sw = Math.round(Math.sin(t * 1.6 + x * .1 + k2 * .35) * 2 * (k2 / h));
+      R(c, x + sw, by - k2, 2, 1, theme.weed[k2 % 3 ? 0 : 1]);
+      R(c, x + 4 + sw, by - k2 * .7, 1, 1, theme.weed[0]);
+    }
+  });
+}
+function drawShadows() {
+  if (!biter) return;
+  ctx.globalAlpha = .5;
+  R(ctx, biter.x - 6, biter.y - 2, 12, 4, '#07243d'); R(ctx, biter.x - 3, biter.y - 4, 6, 2, '#07243d');
+  ctx.globalAlpha = 1;
+}
+function drawPlayer() {
+  const c = ctx, px = PL.x - 6, py = PL.y - 22;
+  R(c, px + 3, py + 17, 3, 5, '#35466b'); R(c, px + 6, py + 17, 3, 5, '#35466b');
+  R(c, px + 3, py + 20, 3, 2, '#4a3322'); R(c, px + 6, py + 20, 4, 2, '#4a3322');
+  R(c, px + 2, py + 9, 8, 8, '#c9503c'); R(c, px + 2, py + 15, 8, 1, '#5a3a22');
+  R(c, px + 1, py + 10, 2, 5, '#b04431');
+  R(c, px + 3, py + 4, 6, 5, '#f0c9a0'); R(c, px + 7, py + 5, 1, 2, '#2b2b2b');
+  R(c, px - 1, py + 2, 14, 2, '#e6c15a'); R(c, px + 2, py - 1, 8, 3, '#d4a843'); R(c, px + 2, py + 1, 8, 1, '#a8452f');
+  R(c, px + 9, py + 10, 3, 3, '#c9503c'); R(c, HAND.x, HAND.y, 2, 2, '#f0c9a0');
+}
+function fishLine(c, x0, y0, x1, y1, sag) {
+  let px = x0, py = y0;
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2 + sag;
+  for (let i = 1; i <= 28; i++) {
+    const u = i / 28, a = (1 - u) * (1 - u), b = 2 * (1 - u) * u, d = u * u;
+    const x = a * x0 + b * cx + d * x1, y = a * y0 + b * cy + d * y1;
+    line(c, px, py, x, y, 'rgba(235,245,255,.85)');
+    px = x; py = y;
+  }
+}
+function drawBobber(c, x, y) {
+  c.save(); c.beginPath(); c.rect(0, 0, W, 105); c.clip();
+  R(c, x - 1, y - 3, 3, 2, '#e8553d'); R(c, x - 1, y - 1, 3, 1, '#f4f4f4'); R(c, x, y - 4, 1, 1, '#f4f4f4');
+  c.restore();
+}
+function ring(c, x, r, a) {
+  const col = 'rgba(255,255,255,' + a + ')';
+  R(c, x - r + 2, 103, 2 * r - 4, 1, col); R(c, x - r, 104, 2, 1, col); R(c, x + r - 2, 104, 2, 1, col); R(c, x - r + 2, 105, 2 * r - 4, 1, col);
+}
+function drawFishing(t) {
+  const c = ctx;
+  const showLine = ['casting', 'waiting', 'bite', 'minigame', 'landing'].includes(S.name);
+  const tip = tipPos();
+  line(c, HAND.x, HAND.y, tip.x, tip.y, rodNow().col);
+  line(c, HAND.x + 1, HAND.y, tip.x + 1, tip.y + 1, shade(rodNow().col, -.35));
+  let bx = bob.x, by = 104;
+  if (S.name === 'casting') {
+    const u = clamp(S.t / .55, 0, 1), sx = HAND.x + 26, sy = HAND.y - 14;
+    bx = lerp(sx, castX, u); by = lerp(sy, 104, u) - 4 * 34 * u * (1 - u);
+  } else if (S.name === 'landing') {
+    bx = bob.x; by = 104;
+  } else by = 104 + bob.dip;
+  if (showLine) {
+    const sag = S.name === 'waiting' ? 12 : S.name === 'casting' ? 5 : S.name === 'landing' ? 2 : 1;
+    fishLine(c, tip.x, tip.y, bx, by - 3, sag);
+    if (S.name !== 'landing' || S.t < .1) drawBobber(c, Math.round(bx), Math.round(by + (S.name === 'waiting' ? Math.sin(t * 3) : 0)));
+  }
+  if (S.name === 'waiting') ring(c, Math.round(bx), 5 + Math.floor((t * 4) % 3) * 3, .45);
+  if (S.name === 'bite' || S.name === 'minigame') { ring(c, Math.round(bx), 4 + Math.floor((t * 10) % 3) * 3, .7); }
+}
+function drawCharge(t) {
+  const c = ctx;
+  R(c, 34, 60, 10, 46, '#0b1118'); R(c, 35, 61, 8, 44, '#18303f');
+  const h = Math.round(power * 42);
+  R(c, 36, 103 - h + 1, 6, h, power < .4 ? '#74d68f' : power < .75 ? '#f2d04b' : '#ea6a52');
+  for (let y = 70; y < 104; y += 10) R(c, 35, y, 2, 1, '#0b1118');
+  if (Math.floor(t * 4) % 2 === 0 || power < 1) {
+    const x = Math.round(castX = lerp(112, 262, power));
+    R(c, x - 3, 92, 7, 1, '#fff'); R(c, x - 2, 93, 5, 1, '#fff'); R(c, x - 1, 94, 3, 1, '#fff'); R(c, x, 95, 1, 1, '#fff');
+  }
+}
+function drawBang(t) {
+  const c = ctx, x = PL.x - 6, y = 60 + Math.round(Math.sin(t * 20) * 1.5);
+  R(c, x - 1, y - 1, 14, 17, '#101820'); R(c, x, y, 12, 15, '#fff7d0');
+  R(c, x + 5, y + 2, 2, 7, '#d9362a'); R(c, x + 5, y + 11, 2, 2, '#d9362a');
+}
+function drawMinigame(t) {
+  const c = ctx, m = mg, bx = 62, bw = 318, by = 168, bh = 14;
+  disc(c, 40, by + 7, 12, '#06101a'); disc(c, 40, by + 7, 10, '#c9d4e0'); disc(c, 40, by + 7, 8, '#2f7fc6'); disc(c, 40, by + 7, 4, '#bfe3ff');
+  R(c, bx - 3, by - 3, bw + 6, bh + 6, '#06101a'); R(c, bx - 2, by - 2, bw + 4, bh + 4, '#c9d4e0');
+  R(c, bx, by, bw, bh, '#d9362a');
+  const g0 = Math.round(bx + m.gs * bw), g1 = Math.round(bx + (m.gs + m.gw) * bw), yw = Math.round(m.gw * .5 * bw), y0 = Math.max(bx, g0 - yw), y1 = Math.min(bx + bw, g1 + yw);
+  R(c, y0, by, y1 - y0, bh, '#e8c83a'); R(c, g0, by, g1 - g0, bh, '#3fbf63');
+  R(c, bx, by, bw, 2, 'rgba(255,255,255,.35)'); R(c, bx, by + bh - 3, bw, 3, 'rgba(0,0,0,.25)');
+  const mx = Math.round(bx + m.pos * bw), flash = m.stopped && Math.floor(t * 12) % 2;
+  R(c, mx - 3, by - 5, 6, bh + 10, '#06101a'); R(c, mx - 2, by - 4, 4, bh + 8, flash ? (m.hit ? '#9df0b0' : '#ffb0a0') : '#ffffff');
+}
+function drawFlying() {
+  const c = ctx, u = clamp(S.t / .7, 0, 1);
+  const x = lerp(flying.sx, PL.x + 8, u), y = lerp(104, 78, u) - 4 * 36 * u * (1 - u);
+  const ic = partIcon(flying.ac, flying.part, 1);
+  c.drawImage(ic, Math.round(x - ic.width / 2), Math.round(y - ic.height / 2));
+}
+function draw(t) {
+  const c = ctx;
+  c.drawImage(skyC, 0, 0);
+  clouds.forEach(cl => cloud(c, Math.round(cl.x), cl.y, theme.cloud));
+  c.drawImage(sceneC, 0, 0);
+  drawWater(t);
+  drawShadows();
+  c.drawImage(bankC, 0, 0);
+  drawPlayer();
+  drawFishing(t);
+  if (S.name === 'charging') drawCharge(t);
+  if (S.name === 'bite') drawBang(t);
+  if (S.name === 'landing') drawFlying();
+  particles.forEach(p => R(c, p.x, p.y, 2, 2, p.col));
+  if (S.name === 'minigame') drawMinigame(t);
+}
+
+/* ---------- UI ---------- */
+function paintPart(g, pt, col) { pt.polys.forEach(o => o.d ? disc(g, o.d[0], o.d[1], o.d[2], col || o.d[3]) : fillPoly(g, o.p, () => col || o.c, 0, 0)); }
+const icons = {};
+function partIcon(a, pt, sc) {
+  const k = pt.id + sc; if (icons[k]) return icons[k];
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  pt.polys.forEach(o => (o.d ? [[o.d[0] - o.d[2], o.d[1] - o.d[2]], [o.d[0] + o.d[2], o.d[1] + o.d[2]]] : o.p).forEach(q => { x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); }));
+  x0 = Math.floor(x0) - 1; y0 = Math.floor(y0) - 1;
+  const w = Math.ceil(x1) - x0 + 2, h = Math.ceil(y1) - y0 + 2, c = mk(w, h), g = c.getContext('2d');
+  g.translate(-x0, -y0); paintPart(g, pt);
+  c.style.width = w * sc + 'px'; c.style.height = h * sc + 'px'; c.style.imageRendering = 'pixelated';
+  return (icons[k] = c);
+}
+function drawAircraft(a, g) {
+  R(g, 0, 0, 120, 56, '#0f2438'); R(g, 0, 52, 120, 4, '#1b2a3a');
+  a.parts.forEach((p, i) => paintPart(g, p, have(p) ? null : (i % 2 ? '#1c3752' : '#16304a')));
+}
+function renderFleet() {
+  const ul = $('#fleet'); ul.replaceChildren();
+  let total = 0, got = 0;
+  AIRCRAFT.forEach(a => {
+    const n = a.parts.filter(have).length; total += a.parts.length; got += n;
+    const li = document.createElement('li');
+    li.className = 'ac' + (acDone(a) ? ' done' : '') + (save.target === a.id ? ' focus' : '');
+    li.tabIndex = 0; li.setAttribute('role', 'button'); li.setAttribute('aria-pressed', String(save.target === a.id));
+    const cv2 = document.createElement('canvas'); cv2.width = 120; cv2.height = 56; drawAircraft(a, cv2.getContext('2d'));
+    const h = document.createElement('h3'); h.textContent = a.name;
+    const sub = document.createElement('p'); sub.className = 'kind'; sub.textContent = a.kind + ' · ' + n + '/' + a.parts.length + (acDone(a) ? ' · 복구 완료' : '');
+    const ch = document.createElement('p'); ch.className = 'chips';
+    a.parts.forEach(p => { const sp = document.createElement('span'); sp.className = have(p) ? 'on' : ''; sp.textContent = p.name; ch.appendChild(sp); });
+    li.append(cv2, h, sub, ch);
+    const pick = () => { if (acDone(a)) return; save.target = save.target === a.id ? null : a.id; persist(); renderFleet(); };
+    li.addEventListener('click', pick);
+    li.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); pick(); } });
+    ul.appendChild(li);
+  });
+  $('#totalNum').textContent = got + '/' + total + ' 부품';
+  const tg = AIRCRAFT.find(a => a.id === save.target);
+  $('#fleetNote').textContent = tg ? '지금 목표: ' + tg.name + ' · 다시 누르면 해제' : '카드를 눌러 복구할 항공기를 고르세요. 고르지 않으면 부품이 무작위로 낚입니다.';
+  renderTable();
+}
+function renderTable() {
+  const tb = $('#oddsT tbody'); tb.replaceChildren();
+  const o = odds(), pct = v => v ? (v * 100).toFixed(1) + '%' : '—';
+  const row = (name, val, cls) => { const tr = document.createElement('tr'); if (cls) tr.className = cls; const a = document.createElement('td'), b = document.createElement('td'); a.textContent = name; b.textContent = val; tr.append(a, b); tb.appendChild(tr); };
+  AIRCRAFT.forEach(a => {
+    row(a.name, pct(a.parts.reduce((x, p) => x + o.pp(p), 0)), 'grp');
+    a.parts.forEach(p => row('· ' + p.name + ' ' + '★'.repeat(Math.max(1, Math.round(p.diff / 15))), have(p) ? '획득' : o.pp(p) ? pct(o.pp(p)) : '—', have(p) ? 'got' : o.pp(p) ? '' : 'off'));
+  });
+  row('꽝 (잡동사니)', pct(1 - o.pc), 'grp');
+  JUNK.forEach(j => row('· ' + j.name + ' (' + j.kind + ')', pct(o.jp(j))));
+  $('#oddsNote').textContent = o.pc ? '부품이 낚일 확률은 ' + Math.round(o.pc * 100) + '%, 나머지는 꽝이에요. 별이 많을수록 어려운 부품이고 확률도 낮아요.' : '모든 부품을 모았다. 이제 꽝만 낚인다.';
+}
+function renderRod() {
+  const r = rodNow(), lv = rodLv();
+  $('#rodI').style.background = r.col;
+  $('#rodT').textContent = r.name + ' 낚싯대 Lv.' + lv + '/' + RODS.length + ' · 부품 확률 +' + Math.round((lv - 1) * ROD_BONUS * 100) + '%' + (lv < RODS.length ? ' · 다음 강화까지 부품 ' + (ROD_STEP - ALLP.filter(have).length % ROD_STEP) + '개' : ' · 최고 레벨');
+}
+function refreshUI() { renderFleet(); renderRod(); }
+$('#mute').addEventListener('click', e => {
+  muted = !muted;
+  e.currentTarget.setAttribute('aria-pressed', String(muted));
+  e.currentTarget.textContent = muted ? '소리 꺼짐' : '소리 켜짐';
+});
+
+/* ---------- 테스트 도구 ---------- */
+$('#dev1').addEventListener('click', () => { const m = missing(); if (m.length) { save.parts[m[0].id] = true; persist(); refreshUI(); } });
+$('#devNear').addEventListener('click', () => { save.parts = {}; ALLP.slice(0, -1).forEach(p => { save.parts[p.id] = true; }); persist(); refreshUI(); });
+let resetArm = 0;
+$('#devReset').addEventListener('click', e => {
+  const b = e.currentTarget;
+  if (!resetArm) {
+    b.textContent = '한 번 더 누르면 초기화';
+    resetArm = setTimeout(() => { resetArm = 0; b.textContent = '진행 초기화'; }, 3000);
+    return;
+  }
+  clearTimeout(resetArm); resetArm = 0; b.textContent = '진행 초기화';
+  save = { parts: {}, target: null, casts: 0 }; persist();
+  $('#popup').hidden = true; pending = null; biter = null; setState('idle'); refreshUI();
+});
+
+/* ---------- 입력 ---------- */
+function onDown() {
+  ac();
+  switch (S.name) {
+    case 'idle': if (allDone()) break; power = 0; setState('charging'); break;
+    case 'waiting': reel('아직 입질이 없다. 낚싯줄을 감았다.'); break;
+    case 'bite': startMinigame(); break;
+    case 'minigame': stopMarker(); break;
+    case 'result': closePopup(); break;
+  }
+}
+function onUp() { if (S.name === 'charging') cast(); }
+function setHold() {
+  const nh = ptr || key;
+  if (nh && !hold) { hold = true; onDown(); }
+  else if (!nh && hold) { hold = false; onUp(); }
+}
+['#game', '#pad', '#popup'].forEach(sel => {
+  $(sel).addEventListener('pointerdown', e => {
+    if (e.button > 0) return;
+    e.preventDefault(); ptr = true; setHold();
+  });
+});
+const release = () => { ptr = false; setHold(); };
+window.addEventListener('pointerup', release);
+window.addEventListener('pointercancel', release);
+window.addEventListener('blur', () => { ptr = false; key = false; setHold(); });
+window.addEventListener('keydown', e => {
+  if (e.code !== 'Space') return;
+  if (e.target.closest && e.target.closest('input,textarea,select,summary')) return;
+  e.preventDefault();
+  if (!e.repeat) { key = true; setHold(); }
+});
+window.addEventListener('keyup', e => {
+  if (e.code !== 'Space') return;
+  if (e.target.closest && e.target.closest('input,textarea,select,summary')) return;
+  e.preventDefault(); key = false; setHold();
+});
+
+/* ---------- 시작 ---------- */
+setState('idle');
+refreshUI();
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  const t = now / 1000;
+  update(dt); draw(t);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+})();
+</script>
+
+</body></html>
